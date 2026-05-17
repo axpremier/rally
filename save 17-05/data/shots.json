@@ -1,0 +1,326 @@
+[
+  {
+    "id": "SHOT_ATK_001",
+    "type": "shot",
+    "workshop": "attack",
+    "label": "Shot",
+    "text": "The shuttle floats high in front of you at the net. B1 and B2 are defending side by side. Hit the gap!",
+    "passingScore": 70,
+    "explanation": "The central gap between B1 and B2 is the optimal target. Neither player knows who should take the shuttle.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.5,
+        "y": 0.10000000000000009,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.5,
+        "y": 0.6399999999999999
+      },
+      "opp1": {
+        "x": 0.3,
+        "y": 0.5
+      },
+      "opp2": {
+        "x": 0.7,
+        "y": 0.5
+      }
+    },
+    "incomingShuttle": {
+      "startPos": {
+        "x": 0.5,
+        "y": 0.30000000000000004
+      },
+      "endPos": {
+        "x": 0.5,
+        "y": 0.040000000000000036
+      },
+      "type": "NET_DROP"
+    },
+    "playerReach": 2
+  },
+  {
+    "id": "SHOT_ATK_002",
+    "type": "shot",
+    "workshop": "attack",
+    "label": "Shot",
+    "text": "B1 returned a straight drive. The shuttle is coming fast to your right. Counterattack deep!",
+    "passingScore": 55,
+    "explanation": "Counter deep to the left to force B1 back and break their attacking shape.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.7,
+        "y": 0.19999999999999996,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.3,
+        "y": 0.5
+      },
+      "opp1": {
+        "x": 0.25,
+        "y": 0.5
+      },
+      "opp2": {
+        "x": 0.65,
+        "y": 0.4
+      }
+    },
+    "incomingShuttle": {
+      "startPos": {
+        "x": 0.65,
+        "y": 0.4
+      },
+      "endPos": {
+        "x": 0.68,
+        "y": 0.15999999999999992
+      },
+      "type": "DRIVE"
+    },
+    "playerReach": 2.5
+  },
+  {
+    "id": "SHOT_ATK_003",
+    "type": "shot",
+    "workshop": "attack",
+    "label": "Shot",
+    "text": "You are in the back-left court with a high shuttle. B2 is alone on the right. Smash into the open corner!",
+    "passingScore": 70,
+    "explanation": "Cross smash deep to the right. B2 is too central and B1 is on the opposite side, so the right corner is open.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.2,
+        "y": 0.6399999999999999,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.55,
+        "y": 0.19999999999999996
+      },
+      "opp1": {
+        "x": 0.35,
+        "y": 0.64
+      },
+      "opp2": {
+        "x": 0.65,
+        "y": 0.30000000000000004
+      }
+    },
+    "incomingShuttle": {
+      "startPos": {
+        "x": 0.35,
+        "y": 0.64
+      },
+      "endPos": {
+        "x": 0.2,
+        "y": 0.6399999999999999
+      },
+      "type": "CLEAR"
+    },
+    "playerReach": 5
+  },
+  {
+    "id": "SHOT_DEF_001",
+    "type": "shot",
+    "workshop": "defense",
+    "label": "Shot",
+    "text": "B1 smashes hard at you. You are defending side by side. Clear deep to buy time!",
+    "passingScore": 70,
+    "explanation": "Clear high and deep into the back court to escape pressure and reposition.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.65,
+        "y": 0.5,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.3,
+        "y": 0.5
+      },
+      "opp1": {
+        "x": 0.3,
+        "y": 0.7
+      },
+      "opp2": {
+        "x": 0.65,
+        "y": 0.36
+      }
+    },
+    "incomingShuttle": {
+      "startPos": {
+        "x": 0.3,
+        "y": 0.7
+      },
+      "endPos": {
+        "x": 0.62,
+        "y": 0.43999999999999995
+      },
+      "type": "SMASH"
+    },
+    "playerReach": 2
+  },
+  {
+    "id": "SHOT_DEF_002",
+    "type": "shot",
+    "workshop": "defense",
+    "label": "Shot",
+    "text": "B2 attacks from mid-court. The shuttle is coming to your left. Drive straight to counterattack!",
+    "passingScore": 60,
+    "explanation": "Drive straight toward B1 to force them back and rebalance the opponents' formation.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.25,
+        "y": 0.3999999999999999,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.7,
+        "y": 0.3999999999999999
+      },
+      "opp1": {
+        "x": 0.25,
+        "y": 0.43999999999999995
+      },
+      "opp2": {
+        "x": 0.65,
+        "y": 0.24
+      }
+    },
+    "incomingShuttle": {
+      "startPos": {
+        "x": 0.65,
+        "y": 0.24
+      },
+      "endPos": {
+        "x": 0.28,
+        "y": 0.3600000000000001
+      },
+      "type": "DRIVE"
+    },
+    "playerReach": 2.5
+  },
+  {
+    "id": "SHOT_DEF_003",
+    "type": "shot",
+    "workshop": "defense",
+    "label": "Shot",
+    "text": "B1 is right on top of the net. Block cross-court at the net to escape the pressure!",
+    "passingScore": 70,
+    "explanation": "A soft cross-court net block drops the shuttle near B2, who is far away, and B1 cannot intercept it.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.45,
+        "y": 0.15999999999999992,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.6,
+        "y": 0.6000000000000001
+      },
+      "opp1": {
+        "x": 0.55,
+        "y": 0.16000000000000003
+      },
+      "opp2": {
+        "x": 0.3,
+        "y": 0.4
+      }
+    },
+    "incomingShuttle": {
+      "startPos": {
+        "x": 0.55,
+        "y": 0.16000000000000003
+      },
+      "endPos": {
+        "x": 0.47,
+        "y": 0.10000000000000009
+      },
+      "type": "KILL"
+    },
+    "playerReach": 0.5
+  }
+]

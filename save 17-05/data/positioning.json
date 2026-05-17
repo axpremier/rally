@@ -1,0 +1,549 @@
+[
+  {
+    "id": "POS_ATK_001",
+    "type": "positioning",
+    "workshop": "attack",
+    "label": "Positioning",
+    "text": "Your partner (A2) just cross-smashed from the back-right court. Where should you position yourself to cover the return?",
+    "passingScore": 70,
+    "explanation": "Move toward the net to intercept B1's weak return. Your partner slides back toward the center.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.5,
+        "y": 0.30000000000000004,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.7,
+        "y": 0.7,
+        "movingTo": {
+          "x": 0.6,
+          "y": 0.56
+        }
+      },
+      "opp1": {
+        "x": 0.25,
+        "y": 0.6,
+        "movingTo": {
+          "x": 0.3,
+          "y": 0.36
+        }
+      },
+      "opp2": {
+        "x": 0.7,
+        "y": 0.4,
+        "movingTo": {
+          "x": 0.65,
+          "y": 0.43999999999999995
+        }
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.5,
+        "y": 0.30000000000000004
+      },
+      "endPos": {
+        "x": 0.25,
+        "y": 0.7
+      },
+      "type": "NET_DROP"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.7,
+        "y": 0.7
+      },
+      "to": {
+        "x": 0.6,
+        "y": 0.56
+      }
+    },
+    "isHitter": true,
+    "moveRadius": 2.5,
+    "idealPosition": {
+      "x": 0.4,
+      "y": 0.1200000000000001
+    }
+  },
+  {
+    "id": "POS_ATK_002",
+    "type": "positioning",
+    "workshop": "attack",
+    "label": "Positioning",
+    "text": "Opponent B2 cleared high to the back court. Your partner will hit from the back. Where do you position yourself?",
+    "passingScore": 70,
+    "explanation": "Stay in mid-court to cover your half while your partner attacks from the back.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.45,
+        "y": 0.10000000000000009,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.5,
+        "y": 0.76,
+        "movingTo": {
+          "x": 0.5,
+          "y": 0.6399999999999999
+        }
+      },
+      "opp1": {
+        "x": 0.35,
+        "y": 0.5,
+        "movingTo": {
+          "x": 0.3,
+          "y": 0.4
+        }
+      },
+      "opp2": {
+        "x": 0.65,
+        "y": 0.8,
+        "movingTo": {
+          "x": 0.6,
+          "y": 0.64
+        }
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.5,
+        "y": 0.76
+      },
+      "endPos": {
+        "x": 0.55,
+        "y": 0.8
+      },
+      "type": "SMASH"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.5,
+        "y": 0.76
+      },
+      "to": {
+        "x": 0.5,
+        "y": 0.6399999999999999
+      }
+    },
+    "isHitter": false,
+    "moveRadius": 1.5,
+    "idealPosition": {
+      "x": 0.5,
+      "y": 0.3999999999999999
+    }
+  },
+  {
+    "id": "POS_ATK_003",
+    "type": "positioning",
+    "workshop": "attack",
+    "label": "Positioning",
+    "text": "Your partner just played a cross drive. You are in the middle of the court. Move up to the net to attack!",
+    "passingScore": 70,
+    "explanation": "Move up to the right side of the net to intercept B1's cross-court counterattack.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.5,
+        "y": 0.43999999999999995,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.3,
+        "y": 0.6000000000000001,
+        "movingTo": {
+          "x": 0.35,
+          "y": 0.5
+        }
+      },
+      "opp1": {
+        "x": 0.7,
+        "y": 0.4
+      },
+      "opp2": {
+        "x": 0.3,
+        "y": 0.56,
+        "movingTo": {
+          "x": 0.4,
+          "y": 0.43999999999999995
+        }
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.5,
+        "y": 0.43999999999999995
+      },
+      "endPos": {
+        "x": 0.7,
+        "y": 0.4
+      },
+      "type": "NET_DROP"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.3,
+        "y": 0.6000000000000001
+      },
+      "to": {
+        "x": 0.35,
+        "y": 0.5
+      }
+    },
+    "isHitter": true,
+    "moveRadius": 2.5,
+    "idealPosition": {
+      "x": 0.65,
+      "y": 0.15999999999999992
+    }
+  },
+  {
+    "id": "POS_ATK_004",
+    "type": "positioning",
+    "workshop": "attack",
+    "label": "Positioning",
+    "text": "Your partner played a net drop. B1 is under pressure. Position yourself to finish the point!",
+    "passingScore": 70,
+    "explanation": "Stay slightly offset in mid-court, ready to smash B1's lifted return. Your partner holds the net.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.5,
+        "y": 0.3600000000000001,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.5,
+        "y": 0.10000000000000009,
+        "movingTo": {
+          "x": 0.45,
+          "y": 0.040000000000000036
+        }
+      },
+      "opp1": {
+        "x": 0.45,
+        "y": 0.16000000000000003,
+        "movingTo": {
+          "x": 0.45,
+          "y": 0.28
+        }
+      },
+      "opp2": {
+        "x": 0.55,
+        "y": 0.43999999999999995
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.5,
+        "y": 0.10000000000000009
+      },
+      "endPos": {
+        "x": 0.45,
+        "y": 0.16000000000000003
+      },
+      "type": "DROP"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.5,
+        "y": 0.10000000000000009
+      },
+      "to": {
+        "x": 0.45,
+        "y": 0.040000000000000036
+      }
+    },
+    "isHitter": false,
+    "moveRadius": 3.5,
+    "idealPosition": {
+      "x": 0.55,
+      "y": 0.3600000000000001
+    }
+  },
+  {
+    "id": "POS_DEF_001",
+    "type": "positioning",
+    "workshop": "defense",
+    "label": "Positioning",
+    "text": "B1 smashes from the opponent's back-left court. You are in mid-court. Move into a side-by-side defensive shape!",
+    "passingScore": 70,
+    "explanation": "Side-by-side formation: drop back and cover your right half. Your partner takes the left.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.6,
+        "y": 0.3600000000000001,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.4,
+        "y": 0.30000000000000004,
+        "movingTo": {
+          "x": 0.3,
+          "y": 0.43999999999999995
+        }
+      },
+      "opp1": {
+        "x": 0.25,
+        "y": 0.76,
+        "movingTo": {
+          "x": 0.3,
+          "y": 0.64
+        }
+      },
+      "opp2": {
+        "x": 0.6,
+        "y": 0.4
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.4,
+        "y": 0.30000000000000004
+      },
+      "endPos": {
+        "x": 0.6,
+        "y": 0
+      },
+      "type": "SMASH"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.4,
+        "y": 0.30000000000000004
+      },
+      "to": {
+        "x": 0.3,
+        "y": 0.43999999999999995
+      }
+    },
+    "isHitter": false,
+    "moveRadius": 1.5,
+    "idealPosition": {
+      "x": 0.65,
+      "y": 0.43999999999999995
+    }
+  },
+  {
+    "id": "POS_DEF_002",
+    "type": "positioning",
+    "workshop": "defense",
+    "label": "Positioning",
+    "text": "After your defensive lift to the back-left court, B1 is about to attack. Reposition to defend your half!",
+    "passingScore": 70,
+    "explanation": "Slide toward the left mid-court to intercept B1's cross smash. Your partner covers the right.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.2,
+        "y": 0.76,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.7,
+        "y": 0.43999999999999995,
+        "movingTo": {
+          "x": 0.65,
+          "y": 0.56
+        }
+      },
+      "opp1": {
+        "x": 0.4,
+        "y": 0.6,
+        "movingTo": {
+          "x": 0.35,
+          "y": 0.7
+        }
+      },
+      "opp2": {
+        "x": 0.7,
+        "y": 0.36
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.7,
+        "y": 0.43999999999999995
+      },
+      "endPos": {
+        "x": 0.4,
+        "y": 0.6
+      },
+      "type": "CLEAR"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.7,
+        "y": 0.43999999999999995
+      },
+      "to": {
+        "x": 0.65,
+        "y": 0.56
+      }
+    },
+    "isHitter": false,
+    "moveRadius": 3,
+    "idealPosition": {
+      "x": 0.3,
+      "y": 0.5
+    }
+  },
+  {
+    "id": "POS_DEF_003",
+    "type": "positioning",
+    "workshop": "defense",
+    "label": "Positioning",
+    "text": "B2 is at the net and plays a drop. You are too far forward. Drop back into a defensive position!",
+    "passingScore": 70,
+    "explanation": "Drop back toward mid-court so you have time to read the opponent's lift and defend properly.",
+    "equipment": {
+      "player": {
+        "hand": "right"
+      },
+      "partner": {
+        "hand": "right"
+      },
+      "opp1": {
+        "hand": "right"
+      },
+      "opp2": {
+        "hand": "left"
+      }
+    },
+    "positions": {
+      "player": {
+        "x": 0.5,
+        "y": 0.10000000000000009,
+        "label": "YOU"
+      },
+      "partner": {
+        "x": 0.5,
+        "y": 0.6000000000000001,
+        "movingTo": {
+          "x": 0.45,
+          "y": 0.56
+        }
+      },
+      "opp1": {
+        "x": 0.4,
+        "y": 0.24
+      },
+      "opp2": {
+        "x": 0.55,
+        "y": 0.040000000000000036,
+        "movingTo": {
+          "x": 0.5,
+          "y": 0.16000000000000003
+        }
+      }
+    },
+    "playedShuttle": {
+      "startPos": {
+        "x": 0.5,
+        "y": 0.10000000000000009
+      },
+      "endPos": {
+        "x": 0.55,
+        "y": 0
+      },
+      "type": "KILL"
+    },
+    "partnerMovement": {
+      "from": {
+        "x": 0.5,
+        "y": 0.6000000000000001
+      },
+      "to": {
+        "x": 0.45,
+        "y": 0.56
+      }
+    },
+    "isHitter": true,
+    "moveRadius": 0.8,
+    "idealPosition": {
+      "x": 0.5,
+      "y": 0.3600000000000001
+    }
+  }
+]
