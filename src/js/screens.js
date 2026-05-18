@@ -60,6 +60,22 @@ function recentWinRate(sessions, n = 5) {
   return Math.round((wins / slice.length) * 100);
 }
 
+function computeModeStat(modeId, sessions) {
+  const isAttack  = modeId === 'attack';
+  const isDefense = modeId === 'defense';
+  if (!isAttack && !isDefense) return null;
+
+  const relevant = sessions.filter(s =>
+    isAttack
+      ? (s.workshop === 'attack'  || s.workshop === 'tactic')
+      : (s.workshop === 'defense' || s.workshop === 'placement')
+  );
+  const field = isAttack ? 'tacticalAverage' : 'placementAverage';
+  const values = relevant.map(s => s[field]).filter(v => typeof v === 'number');
+  if (values.length === 0) return null;
+  return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+}
+
 function homeStats(profile, state = null) {
   const rating = profile.rating ?? 600;
   const peakRating = profile.peakRating ?? rating;
@@ -74,7 +90,7 @@ function homeStats(profile, state = null) {
     { label: 'RANK', value: profile.rank, hint: `${rating.toLocaleString()} pts · PEAK ${peakRating.toLocaleString()}` },
     { label: 'LEVEL', value: String(profile.level), hint: `${profile.xp.toLocaleString()} / ${profile.xpMax.toLocaleString()} XP`, bar: xpRatio },
     { label: 'RECORD', value: `${wins}-${losses}`, hint: `lifetime ${winRate}% WR` },
-    { label: '5 DERNIERS', value: recent5 !== null ? `${recent5}%` : '—', hint: `lifetime ${winRate}%` },
+    { label: 'LAST 5', value: recent5 !== null ? `${recent5}%` : '—', hint: `lifetime ${winRate}%` },
     { label: 'STREAK', value: String(profile.streak), hint: `best: ${profile.bestStreak}` },
   ];
 }
@@ -120,7 +136,8 @@ const MODES = Object.freeze([
     drills: ['Ranked flow preview', 'Opponent analysis', 'Shot-clock concept', 'Post-match summary'],
     statLabel: 'Win rate',
     statValue: '61%',
-    available: true,
+    available: false,
+    wip: true,
   },
 ]);
 
@@ -284,6 +301,7 @@ function drillCardMarkup(drill) {
 }
 
 function renderDrillsPage(state) {
+  const tutorialDone = !!localStorage.getItem('rally.tutorialDone');
   const dailyDrill = DRILLS_LIST[0];
   const categories = ['All', 'Attack', 'Defense'];
   const activeFilter = categories.includes(state.preferences.drillFilter) ? state.preferences.drillFilter : 'All';
@@ -311,39 +329,15 @@ function renderDrillsPage(state) {
           `).join('')}
         </div>`,
     })}
-    <details class="tutorial-card card">
-      <summary class="tutorial-summary">
-        <span class="tutorial-icon">${SVG_SHUTTLE}</span>
-        <span>
-          <strong>Tutoriel</strong>
-          <span class="tutorial-sub">Déplacements · Coups · Spin · Exemples de coups ratés</span>
-        </span>
-        <span class="tutorial-chevron">▸</span>
-      </summary>
-      <div class="tutorial-body">
-        <div class="tutorial-section">
-          <p class="tutorial-label">DÉPLACEMENTS</p>
-          <p>En exercice de <em>placement</em>, clique dans ta moitié de terrain pour indiquer où tu veux te positionner. La zone de portée (cercle pointillé) limite tes déplacements réalistes.</p>
-        </div>
-        <div class="tutorial-section">
-          <p class="tutorial-label">COUPS — DRAG TO SHOOT</p>
-          <p>En exercice de <em>tactique</em>, maintiens et fais glisser depuis la volant pour viser. <strong>Longueur du glisser = puissance</strong> (court = touche, long = smash). La trajectoire prévisualisée s'adapte au type de coup sélectionné.</p>
-        </div>
-        <div class="tutorial-section">
-          <p class="tutorial-label">SPIN / EFFET</p>
-          <p>Un glisser légèrement courbé ajoute de l'effet. La courbe du trait indique le sens : <em>incurvé à gauche</em> = slice gauche, <em>à droite</em> = slice droit. L'indicateur de trajectoire affiche des boucles quand le spin est détecté.</p>
-        </div>
-        <div class="tutorial-section">
-          <p class="tutorial-label">COUPS RATÉS — EXEMPLES FRÉQUENTS</p>
-          <ul class="tutorial-list">
-            <li><strong>Filet</strong> : puissance trop faible sur un smash depuis le fond, ou trajectoire trop rasante.</li>
-            <li><strong>Trop long</strong> : clear avec trop de puissance depuis la moitié de terrain.</li>
-            <li><strong>Mauvaise zone</strong> : attaquer en milieu de terrain au lieu des coins — les adversaires récupèrent facilement.</li>
-            <li><strong>Amortie sur bonne hauteur</strong> : une drop trop lente sur une bonne position adverse donne une interception facile.</li>
-          </ul>
-        </div>
+    <div class="card tutorial-cta-card">
+      <div class="tutorial-cta-body">
+        <strong>${tutorialDone ? 'Interactive Tutorial' : 'New here?'}</strong>
+        <span>${tutorialDone ? 'Replay the 3-min interactive tutorial anytime.' : 'Learn attack &amp; defense in 3 minutes.'}</span>
       </div>
-    </details>
+      <button class="btn ${tutorialDone ? '' : 'primary'}" type="button" data-action="tutorial">
+        ${tutorialDone ? 'Replay Tutorial' : '▶ Play Tutorial'}
+      </button>
+    </div>
     <section class="daily-drill" style="--drill-color:${dailyDrill.color}">
       <div class="daily-shuttle">${SVG_SHUTTLE}</div>
       <div class="daily-copy">
@@ -376,9 +370,9 @@ function dailyBonusMarkup(state) {
         type="button"
         data-interclub
         ${!interclubAvail ? 'disabled' : ''}
-        title="1 match par jour contre un duo de classement supérieur. Peu à perdre, beaucoup à gagner !"
+        title="1 interclub match per day against a higher-ranked pair. Little to lose, much to gain!"
       >
-        ${interclubAvail ? '⚡ Interclubs' : '✓ Interclubs joué'}
+        ${interclubAvail ? '⚡ Interclubs' : '✓ Interclubs played'}
       </button>
     </div>`;
 }
@@ -437,7 +431,7 @@ function renderLeaderboardPage(state) {
     </div>
     <div class="personal-rank-grid">
       <article class="personal-rank-card card">
-        <span class="stat-label">JOUEUR</span>
+        <span class="stat-label">PLAYER</span>
         <strong>${escapeHtml(profile.name)}</strong>
         <span class="stat-hint">${flagBadge(profile.country)} ${rankBadge(profile.rank)} · ${profile.rating ?? 600} pts</span>
       </article>
@@ -452,24 +446,24 @@ function renderLeaderboardPage(state) {
         <span class="stat-hint">personal record</span>
       </article>
       <article class="personal-rank-card card">
-        <span class="stat-label">MOYENNE</span>
+        <span class="stat-label">AVERAGE</span>
         <strong>${summary.averageScore ?? 0}</strong>
-        <span class="stat-hint">par rally</span>
+        <span class="stat-hint">per rally</span>
       </article>
     </div>
     <div class="standings-wrap card">
       <div class="standings-row standings-head">
         <span class="rank-cell">#</span>
         <span class="player-cell">SESSION</span>
-        <span class="tier">RÉSULTAT</span>
+        <span class="tier">RESULT</span>
         <span class="wins">SCORE</span>
-        <span class="wr">PRÉC.</span>
+        <span class="wr">PREV.</span>
         <span class="xp">${headLabel}</span>
         <span class="weekly-delta">WEEKLY</span>
       </div>
       ${sessions.length
         ? sessions.map((s, i) => leaderboardSessionRow(s, i, profile)).join('')
-        : '<p class="season-note">AUCUNE SESSION · JOUE UN DRILL POUR REMPLIR CE TABLEAU</p>'}
+        : '<p class="season-note">NO SESSIONS · PLAY A DRILL TO FILL THIS TABLE</p>'}
     </div>`;
 }
 
@@ -525,7 +519,7 @@ function renderSettingsPage(state) {
                 type="button"
                 data-hand-toggle
                 aria-pressed="${isLeftHanded}"
-                title="Ta raquette sera affichée du bon côté sur le terrain"
+                title="Your racket will be displayed on the correct side of the court"
               >
                 <span class="hand-toggle-knob"></span>
               </button>
@@ -660,10 +654,10 @@ function ratingHistoryModalMarkup(state) {
   const reversedDeltas = sessions.map(s => s.ratingDelta ?? 0);
   const startRating = Math.max(RATING_MIN, reversedDeltas.reduce((acc, d) => acc - d, running));
   running = startRating;
-  history.push({ label: 'Départ', rating: running });
+  history.push({ label: 'Start', rating: running });
   for (const session of sessions) {
     running = Math.max(RATING_MIN, Math.min(RATING_MAX, running + (session.ratingDelta ?? 0)));
-    history.push({ label: new Date(session.completedAt).toLocaleDateString('fr-FR', { month: 'short', day: 'numeric' }), rating: running });
+    history.push({ label: new Date(session.completedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }), rating: running });
   }
 
   // Compute next rank / fallback rank
@@ -711,7 +705,7 @@ function ratingHistoryModalMarkup(state) {
             ${rankBadge(profile.rank)}
             <strong>${currentRating} pts FFBAD</strong>
           </span>
-          <button class="rating-modal-close" type="button" aria-label="Fermer">✕</button>
+          <button class="rating-modal-close" type="button" aria-label="Close">✕</button>
         </div>
 
         <svg class="rating-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
@@ -727,7 +721,7 @@ function ratingHistoryModalMarkup(state) {
               <strong>+${ptsToNext} pts</strong>
             </div>` : `
             <div class="rating-delta-card positive">
-              <span class="delta-label">Classement max</span>
+              <span class="delta-label">Top rank</span>
               <strong>N1 ★</strong>
             </div>`}
           ${prevRankEntry ? `
@@ -736,7 +730,7 @@ function ratingHistoryModalMarkup(state) {
               <strong>+${ptsAbovePrev} pts</strong>
             </div>` : `
             <div class="rating-delta-card negative">
-              <span class="delta-label">Classement min</span>
+              <span class="delta-label">Lowest rank</span>
               <strong>P12</strong>
             </div>`}
         </div>
@@ -796,7 +790,7 @@ export class ScreenManager {
             <button class="nav-pill" type="button" data-page="leaderboard">Leaderboard</button>
             <button class="nav-pill" type="button" data-page="settings">Settings</button>
           </nav>
-          <div class="player-pill" data-player-pill aria-label="Profil joueur" style="--avatar-color:${profile.avatarColor}">
+          <div class="player-pill" data-player-pill aria-label="Player profile" style="--avatar-color:${profile.avatarColor}">
             <span class="player-avatar" data-player-initials>${initials}</span>
             <span class="player-rank-group">
               <span class="player-rank" data-player-rank style="color:${rankColor(profile.rank)}">${escapeHtml(profile.rank.toUpperCase())} · ${profile.rating ?? 600} pts</span>
@@ -808,6 +802,11 @@ export class ScreenManager {
             </span>
           </div>
         </header>
+        <div class="rally-credits">
+          <span>Di FRAJA Nathan &amp; Axel PREMIER</span>
+          <span class="rally-credits-sep">·</span>
+          <span>GameLab CS 2025 – 2026</span>
+        </div>
 
         <main class="rally-main">
           <section class="rally-page active" data-panel="home">
@@ -823,7 +822,7 @@ export class ScreenManager {
             </div>
             <div class="mode-grid">
               ${MODES.map(mode => `
-                <article class="mode-card" data-mode="${mode.id}" style="--mode-color:${mode.color}">
+                <article class="mode-card${mode.wip ? ' mode--wip' : ''}" data-mode="${mode.id}" style="--mode-color:${mode.color}">
                   <div class="mode-stripe"></div>
                   <div class="mode-body">
                     <div class="mode-top">
@@ -834,6 +833,7 @@ export class ScreenManager {
                           ${[1, 2, 3].map(n => `<span class="${n <= mode.difficulty ? 'filled' : ''}"></span>`).join('')}
                         </span>
                       </span>
+                      ${mode.wip ? '<span class="mode-wip-badge">In development</span>' : ''}
                     </div>
                     <p class="mode-tagline">${mode.tagline}</p>
                     <h2>${mode.title}</h2>
@@ -844,7 +844,7 @@ export class ScreenManager {
                         ${mode.drills.map(drill => `<span><b>✓</b>${drill}</span>`).join('')}
                       </div>
                       <div class="mode-stat-row">
-                        <span><small>YOUR ${mode.statLabel.toUpperCase()}</small><strong>${mode.statValue}</strong></span>
+                        <span><small>YOUR ${mode.statLabel.toUpperCase()}</small><strong data-mode-stat="${mode.id}">—</strong></span>
                         <span><small>REWARDS</small><strong>${mode.rewards}</strong></span>
                       </div>
                       <div class="mode-actions">
@@ -854,7 +854,7 @@ export class ScreenManager {
                     </div>
                     <div class="mode-footer">
                       <span>${mode.rewards}</span>
-                      <span>${mode.available ? 'Tap to view' : 'Preview'} <b>→</b></span>
+                      <span>${mode.wip ? 'Coming soon' : mode.available ? 'Tap to view' : 'Preview'} <b>→</b></span>
                     </div>
                   </div>
                 </article>
@@ -885,8 +885,16 @@ export class ScreenManager {
       });
     });
 
+    // Delegated listener catches the tutorial button wherever it lives (Drills panel)
+    menu.addEventListener('click', e => {
+      if (e.target.closest('[data-action="tutorial"]')) {
+        this._emit('tutorial:start');
+      }
+    });
+
     menu.querySelectorAll('.mode-card').forEach(card => {
       card.addEventListener('click', event => {
+        if (card.classList.contains('mode--wip')) return;
         if (event.target.closest('button')) return;
         const shouldExpand = !card.classList.contains('expanded');
         menu.querySelectorAll('.mode-card').forEach(other => {
@@ -966,7 +974,7 @@ export class ScreenManager {
         const menuBtn = document.createElement('button');
         menuBtn.id = 'end-menu-btn';
         menuBtn.textContent = 'Menu';
-        menuBtn.className = 'btn-secondary';
+        menuBtn.className = 'btn-rally';
         actions.appendChild(menuBtn);
       }
       endScreen.querySelector('#end-btn').addEventListener('click', () => {
@@ -1006,6 +1014,7 @@ export class ScreenManager {
     this._state = payload.state;
     this._syncProfileDom(menu);
     this._renderHomeStats(menu);
+    this._renderModeStats(menu, this._state);
     this._renderDrillsPanel(menu);
     this._wireDrills(menu);
     this._renderLeaderboardPanel(menu);
@@ -1013,6 +1022,7 @@ export class ScreenManager {
     this._renderSettingsPanel(menu);
     this._wireSettingsAfterRender(menu);
     if (this._currentScreen === 'auth') this.show('menu');
+    setTimeout(() => this._showWelcomeModal(), 500);
   }
 
   _wireAuth(auth) {
@@ -1077,6 +1087,7 @@ export class ScreenManager {
     const menu = this._screens.menu;
     this._syncProfileDom(menu);
     this._renderHomeStats(menu);
+    this._renderModeStats(menu, this._state);
     this._renderDrillsPanel(menu);
     this._wireDrills(menu);
     this._renderLeaderboardPanel(menu);
@@ -1084,6 +1095,7 @@ export class ScreenManager {
     this._renderSettingsPanel(menu);
     this._wireSettingsAfterRender(menu);
     this.show('menu');
+    setTimeout(() => this._showWelcomeModal(), 500);
   }
 
   _homeStatsMarkup(profile, state) {
@@ -1102,10 +1114,59 @@ export class ScreenManager {
     if (stats) stats.innerHTML = this._homeStatsMarkup(getProfile(this._state), this._state);
   }
 
+  _renderModeStats(menu, state) {
+    const sessions = state?.leaderboard?.sessions ?? [];
+    menu.querySelectorAll('[data-mode-stat]').forEach(el => {
+      const val = computeModeStat(el.dataset.modeStat, sessions);
+      el.textContent = val !== null ? `${val}%` : '—';
+    });
+  }
+
+  refreshStats(state) {
+    if (state) this._state = state;
+    const menu = this._screens.menu;
+    if (menu) {
+      this._renderHomeStats(menu);
+      this._renderModeStats(menu, this._state);
+    }
+  }
+
   _applyDrillFilter(menu, category) {
     menu.querySelectorAll('.drill-card').forEach(card => {
       card.hidden = category !== 'All' && card.dataset.category !== category;
     });
+  }
+
+  _showWelcomeModal() {
+    if (localStorage.getItem('rally.tutorialDone')) return;
+    if (document.getElementById('welcome-modal-overlay')) return; // already open
+
+    const overlay = document.createElement('div');
+    overlay.id = 'welcome-modal-overlay';
+    overlay.className = 'pause-overlay';
+    overlay.style.zIndex = '200';
+
+    overlay.innerHTML = `
+      <div class="pause-card" style="text-align:left">
+        <p class="pause-eyebrow">WELCOME TO RALLY</p>
+        <h2 class="pause-title">First time here?</h2>
+        <p class="pause-hint">The interactive tutorial walks you through the two core mechanics — attack and defense — in about 3 minutes.</p>
+        <div class="pause-actions">
+          <button class="btn-rally btn-rally-primary" type="button" id="welcome-play-tut">Play Tutorial ▸</button>
+          <button class="btn-rally" type="button" id="welcome-skip-tut">Not now</button>
+        </div>
+      </div>
+    `;
+
+    overlay.querySelector('#welcome-play-tut').addEventListener('click', () => {
+      overlay.remove();
+      this._emit('tutorial:start');
+    });
+    overlay.querySelector('#welcome-skip-tut').addEventListener('click', () => {
+      overlay.remove();
+    });
+
+    document.getElementById('app').appendChild(overlay);
   }
 
   _renderDrillsPanel(menu) {
@@ -1301,14 +1362,14 @@ export class ScreenManager {
       this._wireLeaderboard(menu);
       this._renderSettingsPanel(menu);
       this._wireSettingsAfterRender(menu);
-      this._showFeedback(menu, 'Progression remise a zero.', 'success');
+      this._showFeedback(menu, 'Progression reset.', 'success');
     });
 
     menu.querySelector('.reset-controls')?.addEventListener('click', async () => {
       this._state = await resetControlsAsync();
       this._renderSettingsPanel(menu);
       this._wireSettingsAfterRender(menu);
-      this._showFeedback(menu, 'Controles restaures.', 'success');
+      this._showFeedback(menu, 'Controls restored.', 'success');
     });
   }
 
@@ -1324,7 +1385,7 @@ export class ScreenManager {
     this._renderLeaderboardPanel(menu);
     this._wireLeaderboard(menu);
     this._markProfileDirty(menu, false);
-    this._showFeedback(menu, 'Profil sauvegarde.', 'success');
+    this._showFeedback(menu, 'Profile saved.', 'success');
   }
 
   _markProfileDirty(menu, dirty = true) {
@@ -1391,6 +1452,16 @@ export class ScreenManager {
   show(screenId) {
     if (screenId === 'menu' && !this._authenticated) {
       screenId = 'auth';
+    }
+
+    // Refresh drills panel when returning from exercise so the tutorial
+    // button label (Play vs Replay) reflects the current localStorage state.
+    if (screenId === 'menu' && this._currentScreen === 'exercise') {
+      const menu = this._screens.menu;
+      if (menu) {
+        this._renderDrillsPanel(menu);
+        this._wireDrills(menu);
+      }
     }
 
     if (this._currentScreen === screenId) {

@@ -23,7 +23,7 @@ class MatchEngine {
         initMatch(playerTeam, matchType = 'QUICK_MATCH', format = 21) {
             this.setMatchFormat(format)
             // 1. Détermination des adversaires selon le type de match
-            const oppTeam = this._generateOpponents(playerTeam.rating, matchType);
+            const oppTeam = this._generateOpponents(playerTeam[0].rating, matchType);
             // 1.1. Initialisation de this.players
             this.players = {
                 1: { ...playerTeam[0], fatigue: 0.0, position: { x: 0, y: 0 }, team: 'A', servingPos: 'right' },
@@ -48,14 +48,14 @@ class MatchEngine {
                     teamA: playerTeam, 
                     teamB: oppTeam 
                 },
-                pendingMovements = {},
+                pendingMovements: {},
                 // Le serveur initial
                 currentServerId: (Math.random() > 0.5)? ((Math.random() > 0.5)? 1 : 2 ) : ((Math.random() > 0.5)? 3 : 4),
                 lastShotScore : 0,
                 // Statistiques évolutives
                 matchReport : {
                         winner: null,
-                        initialStats: {rating: players[1].rating, rank: players[1].rank },
+                        initialStats: {rating: this.players[1].rating, rank: this.players[1].rank },
                         finalStats: {},
                         totalRallies : 0,
                         globalScores: { tactical: 0, placement: 0, totalBonus: 0, totalMalus: 0, nbTactical : 0, nbPlacement :0 }, //Somme des scores de tactique et placement de chaque scénario.
@@ -153,43 +153,40 @@ class MatchEngine {
          */
         _generateInitialScenario(serverId, side) {
             const isRight = (side === 'right');
-            
-            // 1. Définition des zones de service (coordonnées normalisées)
-            // Serveur : x=0.25 (droite) ou x=0.75 (gauche) | y=0.4 (fond de zone de service)
-            const serverX = isRight ? 0.45 : 0.55;
-            const serverY = 0.35; // Juste derrière la ligne de service court
+            // Coordinate convention (shared with renderer):
+            //   Team A (ally)     → y > 0.5  (bottom half)
+            //   Team B (opponent) → y < 0.5  (top half)
+            const isTeamA = this.players[serverId].team === 'A';
 
-            // Réceptionneur : En diagonale (si serveur à droite (bas), réceptionneur à gauche (haut))
-            // Note: Pour l'adversaire (y > 0.5), "droite" est à x=0.75 de son point de vue
+            const serverX   = isRight ? 0.45 : 0.55;
             const receiverX = isRight ? 0.75 : 0.25;
-            const receiverY = 0.45; // Juste derrière la ligne de service court adverse
+
+            // Each team's y-positions relative to their side of the net
+            const serverY     = isTeamA ? 0.65 : 0.35; // server service zone
+            const receiverY   = isTeamA ? 0.35 : 0.65; // receiver service zone
+            const serverPartY = isTeamA ? 0.75 : 0.25; // server's partner (deeper)
+            const recvPartY   = isTeamA ? 0.25 : 0.75; // receiver's partner (deeper)
+            const shotLandY   = isTeamA ? 0.40 : 0.60; // service lands just past net
 
             // 2. Attribution du rôle de réceptionneur
-            // Si Team A sert, le réceptionneur est dans Team B (3 ou 4)
-            // Si Team B sert, le réceptionneur est dans Team A (1 ou 2)
-            let receiverId;
-            const opponentTeam = (this.players[serverId].team === 'A') ? [3, 4] : [1, 2];
-            
-            // Le réceptionneur est celui dont la 'servingPos' correspond au côté du service
-            receiverId = opponentTeam.find(id => this.players[id].servingPos === (isRight ? 'right' : 'left'));
+            const opponentTeam = isTeamA ? [3, 4] : [1, 2];
+            let receiverId = opponentTeam.find(id => this.players[id].servingPos === (isRight ? 'right' : 'left'));
+            if (receiverId == null) receiverId = opponentTeam[0]; // fallback
 
-            // 3. Placement des partenaires (en retrait ou sur le côté)
-            const partnerServerId = (serverId % 2 === 0) ? serverId - 1 : serverId + 1;
+            // 3. Partenaires
+            const partnerServerId   = (serverId   % 2 === 0) ? serverId   - 1 : serverId   + 1;
             const partnerReceiverId = (receiverId % 2 === 0) ? receiverId - 1 : receiverId + 1;
 
-            // On met à jour les positions réelles dans l'objet players
-            this.players[serverId].position = { x: serverX, y: serverY };
-            this.players[receiverId].position = { x: receiverX, y: receiverY };
-            
-            // Partenaires : position neutre
-            this.players[partnerServerId].position = { x: 0.50, y: 0.70 };
-            this.players[partnerReceiverId].position = { x: 1 - receiverX, y: 0.75 };
+            // 4. Mise à jour des positions
+            this.players[serverId].position          = { x: serverX,       y: serverY };
+            this.players[receiverId].position        = { x: receiverX,     y: receiverY };
+            this.players[partnerServerId].position   = { x: 0.50,          y: serverPartY };
+            this.players[partnerReceiverId].position = { x: 1 - receiverX, y: recvPartY };
 
-            // 4. Définition du coup de service (Direction le T du filet adverse)
             const initialShot = {
-                type: 'NET_DROP', // On utilise NET_DROP pour simuler un service court
+                type: 'NET_DROP',
                 startPos: { x: serverX, y: serverY },
-                endPos: { x: (isRight)? 1 - Math.random() * 0.50 : 0.50 - Math.random() * 0.50, y: 0.30 }, // Tombe juste après la rivière
+                endPos: { x: isRight ? 1 - Math.random() * 0.50 : 0.50 - Math.random() * 0.50, y: shotLandY },
                 hasSpin: false,
                 isServe: true
             };
@@ -240,6 +237,19 @@ class MatchEngine {
 
         let totalFatigueAdded = (movementCost + shotCost) * resistanceModifier;
         player.fatigue = Math.min(player.fatigue + totalFatigueAdded, 1.0);
+    }
+
+    _getShotFatigueCost(shotType) {
+        const costs = {
+            SMASH: 0.012,
+            KILL: 0.010,
+            DRIVE: 0.007,
+            CLEAR: 0.008,
+            DROP: 0.005,
+            NET_DROP: 0.004,
+            NET_CLEAR: 0.006
+        };
+        return costs[shotType] ?? 0.006;
     }
 
     _initFatigueResistance() {
@@ -423,11 +433,11 @@ class MatchEngine {
      */
     applyTeamShot(strikerId,shotIntent, incomingShotContext) {
         this._flushPendingMovements();
-        const striker = this.players[striker];
+        const striker = this.players[strikerId];
         const opponents = [this.players[3].position, this.players[4].position]; // Format Array pour TacticalEngine
 
         // 2. Exécution Physique (A-t-il fait une faute ?)
-        const shotResult = this.executionEngine.executeShot(
+        const shotResult = this.execution.executeShot(
             shotIntent, 
             striker, 
             incomingShotContext.type, 
@@ -435,7 +445,7 @@ class MatchEngine {
         );
 
         // 3. Application de la fatigue de frappe
-        this.addFatigue(strikerId, this.kinematic.getTraveledDistance(striker,shotResult.startPos), shotResult.type);
+        this.addFatigue(strikerId, this.kinematic.getTraveledDistance(striker.position, shotResult.startPos), shotResult.type);
 
         const finalShotContext = {
             type: shotResult.type,
@@ -468,7 +478,7 @@ class MatchEngine {
         }
 
         // Si c'est OUT (vérifié par le TacticalEngine)
-        if (tacticalEval.score === 0 && tacticalEval.player.message.includes("OUT")) {
+        if (tacticalEval.score === 0 && (tacticalEval.player.message ?? '').includes("OUT")) {
             this._endRally(3, "Volant OUT par l'équipe A");
             return { rallyOver: true, winnerId: 3, reason: 'OUT', finalShot: finalShotContext };
         }
@@ -496,23 +506,23 @@ class MatchEngine {
                             opp2 :{x : this.players[4].position.x , y : this.players[4].position.y}};
 
         // 1. Déplacement du partenaire (via AISpawnEngine)
-        const partnerPlacements = this.aiSpawnEngine.generateBestPlacement(shotContext, (aiShot) ? striker.position : partner.position, (aiShot) ? partner.position : striker.position, aiShot, (aiShot) ? striker.rank : partner.rank, opponents);
+        const partnerPlacements = this.aiSpawn.generateBestPlacement(shotContext, (aiShot) ? striker.position : partner.position, (aiShot) ? partner.position : striker.position, aiShot, (aiShot) ? striker.rank : partner.rank, opponents);
         const chosenPartnerPlacement = this._pickRandomFromList(partnerPlacements).pos;
 
-        const partnerExec = this.executionEngine.executeMovement(chosenPartnerPlacement, (aiShot) ? striker.fatigue : striker.fatigue, (aiShot) ? striker.position : partner.position);
+        const partnerExec = this.execution.executeMovement(chosenPartnerPlacement, (aiShot) ? striker.fatigue : striker.fatigue, (aiShot) ? striker.position : partner.position);
         const finalPartnerPlacement = partnerExec.actualPos;
         this.addFatigue(2, partnerExec.distanceCovered, null);
 
         // 2. Calcul du temps de réflexion pour le joueur humain (ID 1)
         // Note: getAdjustedReactionTime est maintenant dans KinematicEngine
-        const reactionTime = this.kinematicEngine.getAdjustedTime(this.kinematicEngine.BASE_REACTION_TIMES[striker_rank][shotType], shotScore);
+        const reactionTime = this.kinematic.getAdjustedTime(this.kinematic.BASE_REACTION_TIMES[striker_rank][shotType], shotScore);
 
         this.matchState.pendingMovements = {
             2 : finalPartnerPlacement,
         }
 
         return {
-            shotContext: finalShotContext,
+            shotContext: shotContext,
             partnerTarget: finalPartnerPlacement,
             reflectionTime: Math.max(reactionTime, 0.4) // Minimum 400ms
         };
@@ -521,6 +531,10 @@ class MatchEngine {
     // Utilitaire simple pour piocher dans tes listes générées
     _pickRandomFromList(list) {
         if (!list || list.length === 0) return null;
+        if (!Array.isArray(list)) {
+            if (Number.isFinite(list.x) && Number.isFinite(list.y)) return { pos: list };
+            return list;
+        }
         const randomIndex = Math.floor(Math.random() * list.length);
         return list[randomIndex];
     }
@@ -539,7 +553,7 @@ class MatchEngine {
         const opponents = { opp1: this.players[3].position, opp2: this.players[4].position };
 
         // 1. Exécution physique avec la fatigue
-        const moveResult = this.executionEngine.executeMovement(intendedPos, player.fatigue, player.position);
+        const moveResult = this.execution.executeMovement(intendedPos, player.fatigue, player.position);
         
         // Mise à jour de la position réelle et ajout de la fatigue
         player.position = moveResult.actualPos;
@@ -585,15 +599,15 @@ class MatchEngine {
         const aiPartner = this.players[aiPartnerId];
         const aiStrikerStartPos = aiStriker.position;
 
-        const reachMeters = this.kinematicEngine.movementPossibility(shotContext, opponents)
-        const startPos = this.aiSpawnEngine.getValidImpactPoint(shotContext, aiStriker.position, reachMeters, aiStriker.fatigue)
+        const reachMeters = this.kinematic.movementPossibility(shotContext, opponents)
+        const startPos = this.aiSpawn.getValidImpactPoint(shotContext, aiStriker.position, reachMeters, aiStriker.fatigue)
 
         // 2. Choix du coup de l'IA adverse (via AISpawnEngine)
-        const aiShots = this.aiSpawnEngine.generateBestShot(shotContext, opponents, aiStriker.rank, startPos);
+        const aiShots = this.aiSpawn.generateBestShot(shotContext, opponents, aiStriker.rank, startPos);
         const chosenAiShot = this._pickRandomFromList(aiShots);
 
 
-        const aiShotExec = this.executionEngine.executeShot(chosenAiShot, aiStriker, shotContext.type, shotContext.hasSpin);
+        const aiShotExec = this.execution.executeShot(chosenAiShot, aiStriker, shotContext.type, shotContext.hasSpin);
         const finalAiShot = aiShotExec.shot; // Le coup avec ses trajectoires réelles
 
         const striker_rank = aiStriker.rank
@@ -604,17 +618,17 @@ class MatchEngine {
 
         // 3. Déplacements des deux IA adverses
         // Le striker se place par rapport au volant
-        const strikerPlacements = this.aiSpawnEngine.generateBestPlacement(shotContext,aiStriker.position, aiPartner.position, true, aiStriker.rank, opponents);
+        const strikerPlacements = this.aiSpawn.generateBestPlacement(shotContext,aiStriker.position, aiPartner.position, true, aiStriker.rank, opponents);
         const chosenAiStrikerPlacement = this._pickRandomFromList(strikerPlacements).pos;
 
-        const strikerExec = this.executionEngine.executeMovement(chosenAiStrikerPlacement, aiStriker.fatigue, aiStriker.position);
+        const strikerExec = this.execution.executeMovement(chosenAiStrikerPlacement, aiStriker.fatigue, aiStriker.position);
         const finalAiStrikerPlacement = strikerExec.actualPos;
 
         // Le partenaire se place par rapport au volant ET au striker
-        const partnerPlacements = this.aiSpawnEngine.generateBestPlacement(shotContext,aiPartner.position, aiStriker.position, false, aiPartner.rank, opponents);
+        const partnerPlacements = this.aiSpawn.generateBestPlacement(shotContext,aiPartner.position, aiStriker.position, false, aiPartner.rank, opponents);
         const chosenAiPartnerPlacement = this._pickRandomFromList(partnerPlacements).pos;
 
-        const partnerExec = this.executionEngine.executeMovement(chosenAiPartnerPlacement, aiPartner.fatigue, aiPartner.position);
+        const partnerExec = this.execution.executeMovement(chosenAiPartnerPlacement, aiPartner.fatigue, aiPartner.position);
         const finalAiPartnerPlacement = partnerExec.actualPos;
 
         // AJOUT DE LA FATIGUE POUR L'ÉQUIPE IA
@@ -628,7 +642,7 @@ class MatchEngine {
             return { rallyOver: true, winnerId: 3, reason: 'UNREACHABLE_BY_PLAYER' };
         }
 
-        const reactionTime = this.kinematicEngine.getAdjustedTime(this.kinematicEngine.BASE_REACTION_TIMES[striker_rank][shotType], shotScore);
+        const reactionTime = this.kinematic.getAdjustedTime(this.kinematic.BASE_REACTION_TIMES[striker_rank][shotType], shotScore);
         this.matchState.pendingMovements = {
             [aiStrikerId]: finalAiStrikerPlacement,
             [aiPartnerId]: finalAiPartnerPlacement
@@ -655,13 +669,13 @@ class MatchEngine {
             { opp1: this.players[1].position, opp2: this.players[2].position };
 
         // 2. Obtenir la reach via shotPossibility
-        const reachP1 = this.kinematicEngine.shotPossibility(shotContext.type, shotContext.startPos, opponents, p1.fatigue).allowedReach;
-        const reachP2 = this.kinematicEngine.shotPossibility(shotContext.type, shotContext.startPos, opponents, p2.fatigue).allowedReach;
+        const reachP1 = this.kinematic.shotPossibility(shotContext.type, shotContext.startPos, opponents, p1.fatigue).allowedReach;
+        const reachP2 = this.kinematic.shotPossibility(shotContext.type, shotContext.startPos, opponents, p2.fatigue).allowedReach;
 
         // 3. Vérifier si les joueurs peuvent l'atteindre physiquement
         // On suppose que getValidImpactPoint renvoie un tableau vide ou null si hors de portée
-        const impactsP1 = this.aiSpawnEngine.getValidImpactPoint(shotContext, p1.position, reachP1, p1.fatigue);
-        const impactsP2 = this.aiSpawnEngine.getValidImpactPoint(shotContext, p2.position, reachP2, p2.fatigue);
+        const impactsP1 = this.aiSpawn.getValidImpactPoint(shotContext, p1.position, reachP1, p1.fatigue);
+        const impactsP2 = this.aiSpawn.getValidImpactPoint(shotContext, p2.position, reachP2, p2.fatigue);
 
         const canP1 = Array.isArray(impactsP1) ? impactsP1.length > 0 : impactsP1 !== null;
         const canP2 = Array.isArray(impactsP2) ? impactsP2.length > 0 : impactsP2 !== null;
@@ -769,22 +783,22 @@ class MatchEngine {
      * @param {Object} incomingShotContext - Le coup de l'IA qu'il doit renvoyer
      */
     nextScenarioPostShot(shotPlayed, incomingShotContext) {
-        const postShotdata = applyTeamShot(1, shotPlayed, incomingShotContext);
-        if (postShotData.rallyOver) return postShotData;
+        const postShotdata = this.applyTeamShot(1, shotPlayed, incomingShotContext);
+        if (postShotdata.rallyOver) return postShotdata;
 
         return {
             mode: 'PLACEMENT',
-            isUserStriker: isUserStriker,
+
             playerStart: this.players[1].position,
             partnerStart: this.players[2].position,
-            partnerEnd: postShotData.partnerTarget, // Destination idéale calculée
+            partnerEnd: postShotdata.partnerTarget, // Destination idéale calculée
             shotPlayed: postShotdata.shotContext,
             opponents: [
                 // Les adversaires n'ont pas encore bougé à ce stade (réaction au prochain tour)
                 { posStart: this.players[3].position, posEnd: this.players[3].position, hand: 'right' },
                 { posStart: this.players[4].position, posEnd: this.players[4].position, hand: 'right' }
             ],
-            reflectionTime: postShotData.reflectionTime
+            reflectionTime: postShotdata.reflectionTime
         };
     }
 
@@ -916,6 +930,19 @@ class MatchEngine {
         // 4. Déclenchement des vérifications de fin de set/match
         this.checkScore();
     }
+
+    forfeitPoint(winnerId = 3, reason = 'TIME') {
+        if (!this.matchState || this.matchState.matchOver) {
+            return { rallyOver: true, winnerId, reason };
+        }
+
+        if (this.matchState.rallyStatus !== 'FINISHED') {
+            this._endRally(winnerId, reason);
+        }
+
+        return { rallyOver: true, winnerId, reason };
+    }
+
     /**
      * Démarre un nouvel échange (Rally) et place les joueurs.
      * Renvoie le bon scénario initial (Tactique ou Placement) selon le serveur.
@@ -931,13 +958,19 @@ class MatchEngine {
         this.matchState.pendingMovements = {};
         this.matchState.lastShotScore = 100;
 
-        // 2. Détermination du côté de service
-        const serverId = this.matchState.currentServerId;
-        const serverTeam = this.players[serverId].team;
-    
+        // MVP: the UI has no dedicated serve mechanic and auto-played partner
+        // serves could resolve points before the user touched anything. Start
+        // every rally with an opponent serve toward the human player.
+        this.players[1].servingPos = 'right';
+        this.players[2].servingPos = 'left';
+        this.players[3].servingPos = 'right';
+        this.players[4].servingPos = 'left';
+        const serverId = 3;
+        this.matchState.currentServerId = serverId;
+        const serveSide = 'right';
 
         // 3. Application des positions strictes de service
-        const initialSetup = this._generateInitialScenario(serverId, players[serverId].servingPos);
+        const initialSetup = this._generateInitialScenario(serverId, serveSide);
         const serveShot = initialSetup.initialShot; // NET_DROP par défaut
         const receiverId = initialSetup.receiverId;
 
@@ -949,65 +982,16 @@ class MatchEngine {
             { posStart: this.players[4].position, posEnd: this.players[4].position, hand: 'right', isHitter: (serverId === 4) }
         ];
 
-        // 5. Aiguillage selon le serveur
-        // CAS A : Le joueur (1) sert
-        if (serverId === 1) {
-            return {
-                mode: 'TACTICAL',
-                isServe: true,
-                incoming: null, // C'est un service
-                players: {
-                    user: { pos: this.players[1].position, hand: 'right' },
-                    partner: { pos: this.players[2].position, hand: 'right' },
-                    opponents: opponentsData
-                }
-            };
-        } 
-        // CAS B : Le partenaire (2) sert
-        else if (serverId === 2) {
-            // Un service est "autorisé" comme réponse à un CLEAR fictif pour le moteur tactique
-            const dummyIncoming = { type: 'CLEAR', startPos: this.players[3].position, endPos: this.players[2].position, hasSpin: false };
-           
-            return this.nextScenarioPostShot(serveShot, dummyIncoming);
-        } 
-        // CAS C : L'adversaire sert sur le joueur (1)
-        else if (receiverId === 1) {
-            return {
-                mode: 'TACTICAL',
-                isServe: true,
-                incoming: serveShot,
-                players: {
-                    user: { pos: this.players[1].position, hand: 'right' },
-                    partner: { pos: this.players[2].position, hand: 'right' },
-                    opponents: opponentsData
-                }
-            };
-        } 
-        // CAS D : L'adversaire sert sur le partenaire (2)
-        else {
-            // 1. Le partenaire réceptionne automatiquement
-            const aiShots = this.aiSpawn.generateBestShot(serveShot, [this.players[3].position, this.players[4].position], this.players[2].rank, this.players[2].position);
-            const chosenPartnerShot = this._pickRandomFromList(aiShots);
-
-            const postShotRes = this.applyTeamShot(2, chosenPartnerShot, serveShot);
-
-            // 2. On crée le scénario tactique "Spectateur"
-            const tacticalScen = {
-                mode: 'TACTICAL',
-                isServe: true,
-                partnerPlaying: true, // DEV A affichera l'action du partenaire sans input joueur
-                incoming: serveShot,
-                players: {
-                    user: { pos: this.players[1].position, hand: 'right' },
-                    partner: { pos: this.players[2].position, hand: 'right' },
-                    opponents: opponentsData
-                }
-            };
-
-            // 3. On crée le scénario de placement qui suit
-            const placementScen = this.nextScenarioPostShot(chosenPartnerShot, serveShot);
-
-            return { scenarios: [tacticalScen, placementScen] };
-        }
+        return {
+            mode: 'TACTICAL',
+            isServe: true,
+            incoming: serveShot,
+            players: {
+                user: { pos: this.players[1].position, hand: 'right' },
+                partner: { pos: this.players[2].position, hand: 'right' },
+                opponents: opponentsData
+            }
+        };
     }
 }
+export { MatchEngine };

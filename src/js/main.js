@@ -117,6 +117,16 @@ const shotTypeSelector = new ShotTypeSelector(
 
 // ─── Game state ───────────────────────────────────────────────────────────────
 
+/** Tutorial mode: bypasses timer, scoring, and screen routing */
+let _tutorialMode      = false;
+let _tutorialObserver  = null; // { onShotResult(data), onPositionResult(data) }
+let _tutorialGoalCenter = null; // {x,y} normalized — overrides correctionRenderPos on shot feedback
+
+/** MatchEngine adapter — non-null only during match mode */
+let matchAdapter     = null;
+/** Raw MatchEngine scenario for the active match turn (TACTICAL or PLACEMENT) */
+let currentMatchTurn = null;
+
 /** @type {Array|null} Active rally turn list */
 let currentRally    = null;
 let currentWorkshop = null;
@@ -415,6 +425,7 @@ const TIMER_DISABLED = true;
 
 function startTurnTimer(turn) {
   stopTurnTimer();
+  if (_tutorialMode) return;
   const isMatch = currentWorkshop === 'match';
   if (TIMER_DISABLED && !isMatch) return;
 
@@ -516,6 +527,10 @@ async function resolvePositioningTimeout(turn) {
   );
 
   applyScore(awardedScore, isCorrect);
+  if (currentWorkshop === 'match') {
+    finishMatchTimeoutPoint('TIME');
+    return;
+  }
   if (currentWorkshop !== 'match') await waitForContinue();
   nextTurn();
 }
@@ -543,8 +558,26 @@ async function resolveShotTimeout(turn) {
   );
 
   applyScore(0, false);
+  if (currentWorkshop === 'match') {
+    finishMatchTimeoutPoint('TIME');
+    return;
+  }
   if (currentWorkshop !== 'match') await waitForContinue();
   nextTurn();
+}
+
+function finishMatchTimeoutPoint(reason = 'TIME') {
+  if (!matchAdapter) return;
+  matchAdapter.onTimeout(reason);
+  hud.setMatchState(matchAdapter.getMatchState());
+  if (matchAdapter.isMatchOver()) {
+    setTimeout(showEndScreen, 350);
+    return;
+  }
+  handleMatchScenario(matchAdapter.startRally()).catch(err => {
+    console.error('[match] timeout rally start failed', err);
+    hud.showExplanation(err?.message ?? String(err), '#f87171', 3000).then(resetAndShowMenu);
+  });
 }
 
 async function handleTurnTimeout(context) {
@@ -580,7 +613,7 @@ function startPositioningTurn(turn) {
       if (raw.x < 0 || raw.x > 1 || raw.y < 0 || raw.y > 1) return;
 
       const dxM = (raw.x - turn.players.ally1.x) * 6.1;
-      const dyM = (raw.y - turn.players.ally1.y) * 13.4;
+      const dyM = (raw.y - turn.players.ally1.y) * 6.7;
       const distM = Math.hypot(dxM, dyM);
       const newOut = distM > turn.moveRadius;
 
@@ -614,6 +647,16 @@ async function onPositionClick(e) {
   // Continuous coordinates — no grid snap so the choice matches the cursor.
   const point = { x: raw.x, y: raw.y };
 
+  // Reject clicks outside the movement radius (mirrors the hover check)
+  if (turn?.moveRadius && turn?.players?.ally1) {
+    const dxM = (point.x - turn.players.ally1.x) * 6.1;
+    const dyM = (point.y - turn.players.ally1.y) * 6.7;
+    if (Math.hypot(dxM, dyM) > turn.moveRadius) {
+      canvas.addEventListener('pointerup', onPositionClick, { once: true });
+      return;
+    }
+  }
+
   // Reject clicks on opponent half
   if (point.y < 0.5) {
     renderBase(turn, { showVeil: true, reachMode: 'idle' });
@@ -637,13 +680,26 @@ async function onPositionClick(e) {
 
   await animatePlacementResolution(turn, pos);
 
-  const feedback = evaluatePlacementTurn(turn, payloadToLogic(buildPlacementPayload(pos, turn)));
+  let feedback;
+  try {
+    feedback = evaluatePlacementTurn(turn, payloadToLogic(buildPlacementPayload(pos, turn)));
+  } catch (err) {
+    if (!_tutorialMode) throw err;
+    // Tutorial scenarios may lack fields expected by the evaluator — use a
+    // minimal fallback so the visual pipeline (animation, feedback frame) still runs.
+    feedback = { totalScore: 0, messages: [], idealPositionRender: pos };
+  }
   const isCorrect = feedback.totalScore >= (turn.passingScore ?? 70);
   recordPlacementFeedback(feedback);
   hud.updateTurnStats('positioning', {
     accuracy: feedback.totalScore,
     partnerDist: feedback.details?.realDistance,
   });
+
+  // In tutorial mode pin the optimal to the goal zone center (avoids mutating
+  // a potentially frozen feedback object from the evaluator).
+  const positionCorrectionTo =
+    (_tutorialMode && _tutorialGoalCenter) ? _tutorialGoalCenter : feedback.idealPositionRender;
 
   // Tier governs the choice-marker color in drawChoiceVsOptimal.
   const tier =
@@ -654,7 +710,7 @@ async function onPositionClick(e) {
   // Freeze result frame
   renderFeedbackFrame(turn, {
     correctionFrom: pos,
-    correctionTo: feedback.idealPositionRender,
+    correctionTo: positionCorrectionTo,
     correctionTier: tier,
   });
 
@@ -663,16 +719,32 @@ async function onPositionClick(e) {
     () => {
       renderFeedbackFrame(turn, {
         correctionFrom: pos,
-        correctionTo: feedback.idealPositionRender,
+        correctionTo: positionCorrectionTo,
         correctionTier: tier,
       });
     },
   );
 
+  // In tutorial mode pass a timeout so the message auto-dismisses without
+  // waiting for the "Continuer →" button (which is not shown in tutorial).
   await hud.showMessages(
     buildScoreLines(feedback.totalScore, feedback.messages ?? []),
     isCorrect ? '#34d399' : '#f87171',
+    _tutorialMode ? 2200 : undefined,
   );
+
+  if (_tutorialMode && _tutorialObserver) {
+    _tutorialObserver.onPositionResult({ isCorrect, pos, turn });
+    return;
+  }
+
+  // Match mode: pass position to MatchEngine and let handleMatchScenario drive next turn
+  if (currentWorkshop === 'match' && matchAdapter && currentMatchTurn) {
+    const shotContext = currentMatchTurn.shotPlayed ?? currentMatchTurn._raw?.shotPlayed ?? null;
+    const next = matchAdapter.onPositionPlayed(pos, shotContext);
+    handleMatchScenario(next);
+    return;
+  }
 
   applyScore(feedback.totalScore, isCorrect);
   if (currentWorkshop !== 'match') await waitForContinue();
@@ -754,11 +826,16 @@ async function onShotFired(shot) {
     bonus: feedback.details?.breakdown?.bonus ?? 0,
   });
 
+  // In tutorial mode pin the optimal to the goal zone center (avoids mutating
+  // a potentially frozen feedback object from the evaluator).
+  const shotCorrectionTo =
+    (_tutorialMode && _tutorialGoalCenter) ? _tutorialGoalCenter : feedback.correctionRenderPos;
+
   // Freeze result frame
   renderFeedbackFrame(turn, {
     showShuttle: false,
     correctionFrom: impactPoint,
-    correctionTo: feedback.correctionRenderPos,
+    correctionTo: shotCorrectionTo,
   });
   if (!isCorrect) zones.drawClickMarker(bridedShot.aimPoint.x, bridedShot.aimPoint.y);
   else            zones.drawCheckmark(bridedShot.aimPoint.x, bridedShot.aimPoint.y);
@@ -769,7 +846,7 @@ async function onShotFired(shot) {
       renderFeedbackFrame(turn, {
         showShuttle: false,
         correctionFrom: impactPoint,
-        correctionTo: feedback.correctionRenderPos,
+        correctionTo: shotCorrectionTo,
       });
       if (!isCorrect) zones.drawClickMarker(bridedShot.aimPoint.x, bridedShot.aimPoint.y);
       else            zones.drawCheckmark(bridedShot.aimPoint.x, bridedShot.aimPoint.y);
@@ -781,6 +858,25 @@ async function onShotFired(shot) {
     isCorrect ? '#34d399' : '#f87171',
     2200,
   );
+
+  if (_tutorialMode && _tutorialObserver) {
+    _tutorialObserver.onShotResult({ isCorrect, shot: bridedShot, turn });
+    return;
+  }
+
+  // Match mode: pass shot to MatchEngine and let handleMatchScenario drive next turn
+  if (currentWorkshop === 'match' && matchAdapter && currentMatchTurn) {
+    const shotForEngine = {
+      type:     bridedShot.type,
+      startPos: impactPoint,
+      endPos:   bridedShot.aimPoint,
+      hasSpin:  false,
+    };
+    const incoming = currentMatchTurn.incoming ?? currentMatchTurn._raw?.incoming ?? null;
+    const next = matchAdapter.onShotPlayed(shotForEngine, incoming);
+    handleMatchScenario(next);
+    return;
+  }
 
   applyScore(feedback.totalScore, isCorrect);
   if (currentWorkshop !== 'match') await waitForContinue();
@@ -814,6 +910,61 @@ function applyScore(pts, isCorrect) {
 }
 
 // ─── Extended stat recorders (called by Logic engine integration) ──────────
+
+// ─── Tutorial API ─────────────────────────────────────────────────────────────
+
+/**
+ * Start a single tutorial turn without scoring or timer.
+ * @param {Object} rawScenario  Frozen scenario object (will be deep-cloned)
+ * @param {{ onShotResult: Function, onPositionResult: Function }} observer
+ */
+export function startTutorialTurn(rawScenario, observer, goalCenter = null) {
+  _tutorialMode = true;
+  _tutorialObserver = observer;
+  _tutorialGoalCenter = goalCenter;
+  const cloned = structuredClone(rawScenario);
+  const prepared = prepareTurnForRuntime(cloned);
+  prepared.__raw = rawScenario;
+  currentRally = [prepared];
+  turnIndex = 0;
+  score = 0; combo = 0; correct = 0;
+  scoreTacticalSum = 0; countTactical = 0;
+  scorePlacementSum = 0; countPlacement = 0;
+  currentWorkshop = 'tutorial';
+  screens.show('exercise');
+  hud.show();
+  hud.setMode('training');
+  hud.showMatchHud(false);
+  runTurn(0);
+}
+
+/**
+ * Re-arm the current tutorial turn from scratch (used on wrong answers).
+ */
+export function retryTutorialTurn() {
+  stopTurnTimer();
+  cleanupTurnListeners();
+  turnActive = false;
+  const raw = currentRally[0]?.__raw;
+  if (!raw) return;
+  const prepared = prepareTurnForRuntime(structuredClone(raw));
+  prepared.__raw = raw;
+  currentRally = [prepared];
+  turnIndex = 0;
+  runTurn(0);
+}
+
+/**
+ * End tutorial mode — clean up state without touching screens.
+ */
+export function endTutorialMode() {
+  _tutorialMode = false;
+  _tutorialObserver = null;
+  _tutorialGoalCenter = null;
+  stopTurnTimer();
+  cleanupTurnListeners();
+  turnActive = false;
+}
 
 export function recordBonus(pts) { totalBonus += pts; }
 export function recordMalus(pts) { totalMalus += pts; }
@@ -889,8 +1040,73 @@ export async function handleStopSignal(signal) {
   }
 
   await showPointResult(signal);
+  if (currentWorkshop === 'match' && matchAdapter) {
+    hud.setMatchState(matchAdapter.getMatchState());
+    handleMatchScenario(matchAdapter.startRally());
+    return;
+  }
   applyScore(0, false);
   nextTurn();
+}
+
+/**
+ * Central dispatcher for MatchEngine scenarios.
+ * Handles: partner-playing pair, rally-over, and normal shot/positioning turns.
+ */
+async function handleMatchScenario(scen) {
+  stopTurnTimer();
+  turnActive = false;
+  cleanupTurnListeners();
+  hud.clearFeedback();
+
+  // Partner-playing pair: animate the partner's action then handle the follow-up
+  if (scen?.scenarios) {
+    await autoPlayPartnerTurn(scen.scenarios[0]);
+    return handleMatchScenario(scen.scenarios[1]);
+  }
+
+  // Rally ended
+  if (scen?.rallyOver) {
+    const winner = (scen.winnerId ?? 3) <= 2 ? 'player' : 'opp';
+    await showPointResult({ winner, reason: scen.reason ?? '' });
+    hud.setMatchState(matchAdapter.getMatchState());
+    if (matchAdapter.isMatchOver()) {
+      setTimeout(showEndScreen, 350);
+    } else {
+      handleMatchScenario(matchAdapter.startRally()).catch(err => {
+        console.error('[match] rally start failed', err);
+        hud.showExplanation(err?.message ?? String(err), '#f87171', 3000).then(resetAndShowMenu);
+      });
+    }
+    return;
+  }
+
+  // Normal turn — store raw scenario for intercepts, translate, dispatch
+  currentMatchTurn = scen;
+  let turn;
+  try {
+    turn = matchAdapter.translate(scen);
+  } catch (err) {
+    console.error('[match] translate failed', err, scen);
+    throw err;
+  }
+  console.log('[match] starting turn', turn?.type, turn);
+  currentRally = [turn];
+  turnIndex = 0;
+  if (turn.type === 'shot')             startShotTurn(turn);
+  else if (turn.type === 'positioning') startPositioningTurn(turn);
+  else console.error('[match] unknown turn type', turn?.type);
+}
+
+/**
+ * Render a partner-auto-play scenario for ~1.5 s then resolve.
+ * No player input; used when the partner strikes instead of the player.
+ */
+async function autoPlayPartnerTurn(scen) {
+  const turn = matchAdapter.translate(scen);
+  if (!turn || !turn.players) return;
+  renderBase(turn, { showShuttle: true });
+  await new Promise(r => setTimeout(r, 1500));
 }
 
 // ─── Turn sequencing ────────────────────────────────────────────────────────
@@ -899,6 +1115,13 @@ function nextTurn() {
   stopTurnTimer();
   turnActive = false;
   hud.clearFeedback();  // remove feedback colour without collapsing the panel
+
+  // MatchEngine match mode: timeouts are handled as opponent points.
+  // The engine score is not updated for Dev-A-side timeouts (v1 known limitation).
+  if (currentWorkshop === 'match' && matchAdapter) {
+    handleMatchScenario(matchAdapter.startRally());
+    return;
+  }
 
   if (currentWorkshop === 'match' && currentMatchState) {
     if (isMatchComplete(currentMatchState)) {
@@ -937,6 +1160,9 @@ function runTurn(index) {
 
 function showEndScreen() {
   hud.hideInstruction();
+  const finalMatchState = (currentWorkshop === 'match' && matchAdapter)
+    ? matchAdapter.getMatchState()
+    : currentMatchState;
   const totalPlayed = currentWorkshop === 'match'
     ? countTactical + countPlacement
     : currentRally.length;
@@ -945,19 +1171,25 @@ function showEndScreen() {
   const avgTactical   = countTactical   > 0 ? Math.round(scoreTacticalSum  / countTactical)   : '—';
   const avgPlacement  = countPlacement  > 0 ? Math.round(scorePlacementSum / countPlacement)  : '—';
 
+  const eyebrow = currentWorkshop === 'match'   ? 'MATCH TERMINÉ'
+                : currentWorkshop === 'attack'  ? 'TACTIC TRAINING'
+                : currentWorkshop === 'defense' ? 'PLACEMENT TRAINING'
+                :                                 'RALLY TERMINÉ';
+  const eyebrowEl = document.getElementById('end-eyebrow');
+  if (eyebrowEl) eyebrowEl.textContent = eyebrow;
+
   document.getElementById('end-title').textContent = currentWorkshop === 'match'
-    ? `${currentMatchState?.winner === 'player' ? 'Match won!' : 'Match lost'}`
+    ? `${finalMatchState?.winner === 'player' ? 'Match won!' : 'Match lost'}`
     : `${stars}  Rally complete!`;
   document.getElementById('end-score').textContent = currentWorkshop === 'match'
-    ? `Sets: ${currentMatchState?.sets.player ?? 0}-${currentMatchState?.sets.opponent ?? 0} · Score: ${score} pts`
+    ? `Sets: ${finalMatchState?.sets.player ?? 0}-${finalMatchState?.sets.opponent ?? 0} · Score: ${score} pts`
     : `Score: ${score} pts`;
 
   // ratingDelta is populated by Logic at end of match (null until then).
-  const ratingDelta = currentMatchState?.ratingDelta ?? null;
+  const ratingDelta = finalMatchState?.ratingDelta ?? null;
 
   const details = [
     `${correct} / ${totalPlayed} correct answers`,
-    `Shot: ${avgTactical !== '—' ? avgTactical + ' pts' : '—'}  |  Positioning: ${avgPlacement !== '—' ? avgPlacement + ' pts' : '—'}`,
     ...(ratingDelta !== null ? [`FFBAD Rating: ${ratingDelta >= 0 ? '+' : ''}${ratingDelta}`] : []),
     ...(totalBonus  > 0 ? [`Bonus: +${totalBonus}`]     : []),
     ...(totalMalus  > 0 ? [`Penalty: -${totalMalus}`]   : []),
@@ -970,7 +1202,7 @@ function showEndScreen() {
   document.getElementById('end-detail').textContent = details.join('\n');
   document.getElementById('end-screen').style.display = 'flex';
 
-  void recordGameSessionAsync({
+  recordGameSessionAsync({
     drillId: currentDrillId,
     workshop: currentWorkshop,
     matchId: currentRally[0]?.matchId ?? null,
@@ -981,7 +1213,7 @@ function showEndScreen() {
     tacticalAverage: typeof avgTactical === 'number' ? avgTactical : null,
     placementAverage: typeof avgPlacement === 'number' ? avgPlacement : null,
     completedAt: new Date().toISOString(),
-  }).catch(error => {
+  }).then(state => screens.refreshStats(state)).catch(error => {
     console.warn('Sauvegarde de session impossible', error);
   });
 }
@@ -1034,23 +1266,48 @@ async function startGame(workshop) {
   hud.updateRallyStats({ score: 0, correct: 0, total: 0, malus: 0 });
   court.draw();
 
+  // ── Match mode: use MatchEngine instead of static scenarios ──────────────
+  if (workshop === 'match') {
+    try {
+      const { MatchAdapter } = await import('./match-adapter.js');
+      matchAdapter = new MatchAdapter();
+      matchAdapter.initMatch(buildPlayerInitPayload());
+    } catch (err) {
+      console.error('[match] MatchEngine init failed', err);
+      const msg = err instanceof Error ? err.message : 'Could not initialise match engine.';
+      await hud.showExplanation(msg, '#f87171', 2200);
+      resetAndShowMenu();
+      return;
+    }
+    currentRally = []; // prevents null-crashes in shared hud.update() calls
+    hud.setMatchState(matchAdapter.getMatchState());
+    hud.updateOpponents(...DEFAULT_OPPONENT_NAMES);
+    hud.update(score, 0, 0, 0);
+    await showMatchReadyPrompt();
+    if (requestId !== startRequestId) return;
+    let firstScen;
+    try {
+      firstScen = matchAdapter.startRally();
+    } catch (err) {
+      console.error('[match] startRally threw:', err);
+      await hud.showExplanation(err?.message ?? String(err), '#f87171', 4000);
+      resetAndShowMenu();
+      return;
+    }
+    handleMatchScenario(firstScen).catch(err => {
+      console.error('[match] handleMatchScenario failed', err);
+      hud.showExplanation(err?.message ?? String(err), '#f87171', 4000).then(resetAndShowMenu);
+    });
+    return;
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   try {
     const rally = await loadWorkshopRally(workshop);
     if (requestId !== startRequestId) return;
     currentRally = rally.map(prepareTurnForRuntime);
-    if (workshop === 'match') {
-      const initPayload = buildPlayerInitPayload();
-      currentMatchState = createMatchState({
-        opponentRank: currentRally[0]?.opponentRank ?? DEFAULT_OPPONENT_RANK,
-        playerRating: initPayload.rating,
-      });
-      hud.setMatchState(currentMatchState);
-      const styles = currentMatchState.opponentStyles;
-      hud.updateOpponents(styles.opp1.name, styles.opp2.name);
-    } else {
-      const [n1, n2] = pickExerciseOppNames();
-      hud.updateOpponents(n1, n2);
-    }
+    const [n1, n2] = pickExerciseOppNames();
+    hud.updateOpponents(n1, n2);
   } catch (error) {
     console.error('Unable to load rally', error);
     if (requestId !== startRequestId) return;
@@ -1061,10 +1318,6 @@ async function startGame(workshop) {
   }
 
   hud.update(score, 0, currentRally.length, 0);
-  if (workshop === 'match') {
-    await showMatchReadyPrompt();
-    if (requestId !== startRequestId) return;
-  }
   runTurn(0);
 }
 
@@ -1080,6 +1333,8 @@ function resetAndShowMenu() {
   if (readyOverlay) readyOverlay.hidden = true;
   currentRally = null;
   currentMatchState = null;
+  matchAdapter     = null;
+  currentMatchTurn = null;
   document.getElementById('end-screen').style.display = 'none';
   hud.hideInstruction();
   hud.showMatchHud(false);
@@ -1092,6 +1347,11 @@ screens.on('menu:start',       ()             => screens.show('workshop-select')
 screens.on('workshop:select',  ({ workshop }) => { void startGame(workshop); });
 screens.on('end:replay',       ()             => { if (currentWorkshop) void startGame(currentWorkshop); });
 screens.on('end:menu',         ()             => resetAndShowMenu());
+screens.on('tutorial:start',   ()             => {
+  import('./tutorial.js').then(({ TutorialManager }) => {
+    new TutorialManager({ screens, court, hud }).start();
+  }).catch(err => { console.error('[tutorial] load failed', err); });
+});
 
 // HUD back button → return to main menu
 hud.onBack(() => resetAndShowMenu());
